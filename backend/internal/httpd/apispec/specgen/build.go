@@ -790,6 +790,7 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersCreateBotRequest":                      "CreateBotRequest",
 	"ControllersUpdateBotRequest":                      "UpdateBotRequest",
 	"ControllersReplaceBotReposRequest":                "ReplaceBotReposRequest",
+	"ControllersSetBotObjectiveRequest":                "SetBotObjectiveRequest",
 	"ControllersBotRepoResponse":                       "BotRepoResponse",
 	"ControllersBotResponse":                           "BotResponse",
 	"ControllersBotEnvelope":                           "BotEnvelope",
@@ -5881,7 +5882,7 @@ func botOperations() []operation {
 			pathParams: []any{controllers.BotIDParam{}},
 			reqBody:    controllers.UpdateBotRequest{},
 			resps: append([]respUnit{{http.StatusOK, controllers.BotEnvelope{}}},
-				errs(http.StatusBadRequest, http.StatusRequestEntityTooLarge, http.StatusNotFound, http.StatusConflict, http.StatusInternalServerError, http.StatusNotImplemented)...),
+				errs(http.StatusBadRequest, http.StatusForbidden, http.StatusRequestEntityTooLarge, http.StatusNotFound, http.StatusConflict, http.StatusInternalServerError, http.StatusNotImplemented)...),
 		},
 		{
 			method: http.MethodDelete, path: "/api/v1/bots/{botId}", id: "deleteBot", tag: "bots",
@@ -5897,6 +5898,14 @@ func botOperations() []operation {
 			reqBody:    controllers.ReplaceBotReposRequest{},
 			resps: append([]respUnit{{http.StatusOK, controllers.BotEnvelope{}}},
 				errs(http.StatusBadRequest, http.StatusRequestEntityTooLarge, http.StatusNotFound, http.StatusConflict, http.StatusInternalServerError, http.StatusNotImplemented)...),
+		},
+		{
+			method: http.MethodPut, path: "/api/v1/bots/{botId}/objective", id: "setBotObjective", tag: "bots",
+			summary:    "Replace a bot's objective. Rewrites the home session's OBJECTIVE.md. An agent may call it only when the user lets the bot change its objective",
+			pathParams: []any{controllers.BotIDParam{}},
+			reqBody:    controllers.SetBotObjectiveRequest{},
+			resps: append([]respUnit{{http.StatusOK, controllers.BotEnvelope{}}},
+				errs(http.StatusBadRequest, http.StatusForbidden, http.StatusRequestEntityTooLarge, http.StatusNotFound, http.StatusConflict, http.StatusInternalServerError, http.StatusNotImplemented)...),
 		},
 	}
 }
