@@ -204,8 +204,6 @@ export const CommandPalette = memo(function CommandPalette() {
 	const [debouncedQuery, setDebouncedQuery] = useState("");
 	const [debouncedSessionQuery, setDebouncedSessionQuery] = useState("");
 	const [selectedValue, setSelectedValue] = useState("");
-	// Every artifact, ranked, read only while the palette is open (PaletteArtifactSource).
-	const [rankedArtifacts, setRankedArtifacts] = useState<readonly PickerArtifact[]>(NO_ARTIFACTS);
 	const [error, setError] = useState<string | null>(null);
 	const [pendingId, setPendingId] = useState<string | null>(null);
 	const [reviewStatesSnapshot, setReviewStatesSnapshot] = useState<Readonly<Record<string, PRReviewState[]>>>();
@@ -720,14 +718,25 @@ export const CommandPalette = memo(function CommandPalette() {
 	// shown but disabled: they may not match what is typed now, so neither a
 	// click, the arrow keys nor Enter can pick one until this query's rows land.
 	const sessionRowsStale = !sessionSearchRows.current;
-	// Artifacts whose name (or project) matches, best first; none until something is typed.
+	// Artifacts whose name (or project) matches, best first; none until something is
+	// typed. Read only while the palette is open on its root list; closed, the
+	// palette neither reads them nor re-renders on their updates.
+	const artifactsShown = isOpen && view.mode === "root";
+	const { groups: artifactGroups } = useAllArtifacts({ enabled: artifactsShown });
+	// The opens are read again each time the palette opens.
+	const openedArtifacts = useMemo(() => (artifactsShown ? readOpenedArtifacts() : NO_OPENED_ARTIFACTS), [artifactsShown]);
+	const searchingArtifacts = artifactsShown && query.trim() !== "";
+	const rankedArtifacts = useMemo(
+		() => (searchingArtifacts ? rankArtifacts(pickerArtifacts(artifactGroups, openedArtifacts, { includeBundles: true })) : NO_ARTIFACTS),
+		[searchingArtifacts, artifactGroups, openedArtifacts],
+	);
 	const artifactItems = useMemo(() => {
-		if (view.mode !== "root" || !query.trim()) return [];
+		if (!searchingArtifacts) return [];
 		return buildArtifactCommands(searchArtifacts(rankedArtifacts, query)).map((item) => {
 			const Icon = item.action?.kind === "open-artifact" ? artifactFileIcon(item.action.row) : undefined;
 			return Icon ? { ...item, icon: <Icon aria-hidden="true" /> } : item;
 		});
-	}, [view.mode, query, rankedArtifacts]);
+	}, [searchingArtifacts, query, rankedArtifacts]);
 	const sessionSearchItems = useMemo(() => {
 		if (!sessionSearchSettled) return [];
 		const items = buildSessionSearchCommands(sessionSearchHits, query.trim(), t);
@@ -1384,7 +1393,6 @@ export const CommandPalette = memo(function CommandPalette() {
 	return (
 		<>
 				{botsExperience ? <BotCreationEntry startRef={startBotRef} /> : null}
-				{isOpen && view.mode === "root" ? <PaletteArtifactSource onRanked={setRankedArtifacts} /> : null}
 				<CommandDialog
 					// CommandDialog supplies an overlay plus trapped focus without the
 					// body-wide scroll/pointer lock that made palette opening scale with
@@ -1815,17 +1823,4 @@ function HighlightedSnippet({ snippet }: { snippet: NonNullable<CommandItemModel
 }
 
 const NO_ARTIFACTS: readonly PickerArtifact[] = [];
-
-/**
- * Reads every artifact for the open palette and hands it up ranked. Mounted
- * only while the palette is open, so a closed palette keeps no artifact
- * queries; the opens are read again on each open.
- */
-function PaletteArtifactSource({ onRanked }: { onRanked: (ranked: readonly PickerArtifact[]) => void }) {
-	const { groups } = useAllArtifacts();
-	const opened = useMemo(() => readOpenedArtifacts(), []);
-	const ranked = useMemo(() => rankArtifacts(pickerArtifacts(groups, opened)), [groups, opened]);
-	useEffect(() => onRanked(ranked), [ranked, onRanked]);
-	useEffect(() => () => onRanked(NO_ARTIFACTS), [onRanked]);
-	return null;
-}
+const NO_OPENED_ARTIFACTS: ReadonlyMap<string, number> = new Map();
